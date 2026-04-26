@@ -17,3 +17,6 @@ Thumbs.db
 
 # Local scaffold tests
 scaffold-test-*/
+
+# Private notes, drafts (LinkedIn / article material, internal planning)
+notes/

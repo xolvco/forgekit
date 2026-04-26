@@ -73,8 +73,15 @@ Next steps (you do these — forgekit doesn't):
   1. Create the main repo:
        gh repo create {repo_handle} --public --source={target_dir} --push
 
-  2. Create the releases repo:
+  2. Create the releases repo AND seed it with an initial commit so a default
+     branch exists. (Without this, the first cross-repo release will fail with
+     "Invalid target_commitish" because GitHub's release-notes API can't
+     anchor against an empty repo.) Two commands:
        gh repo create {releases_repo_handle} --public --description "Release artifacts for {product_name}"
+       gh api repos/{releases_repo_handle}/contents/README.md \
+         --method PUT \
+         -f message="Initial commit" \
+         -f content="$(printf '# {product_name} — release artifacts\n\nDownload latest at: https://github.com/{releases_repo_handle}/releases/latest\n\nSource: https://github.com/{repo_handle}\n' | base64 -w0)"
 
   3. Add a Personal Access Token to the main repo as a secret named RELEASES_PAT
      (Settings → Secrets and variables → Actions → New repository secret).
