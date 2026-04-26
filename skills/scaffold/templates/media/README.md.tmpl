@@ -1,0 +1,18 @@
+# Brand assets for {{product_name}}
+
+Drop your brand assets in this directory. The launcher, PyInstaller spec, and
+release CI all expect specific filenames:
+
+| File | Purpose | Format |
+| ---- | ------- | ------ |
+| `{{product_name_lower}}.ico` | Windows app icon (executable + PyWebView window) | ICO, multi-resolution (16/32/48/256 px) |
+| `{{product_name_lower}}_icon.png` | macOS source PNG (CI generates `.icns` from this) | PNG, 1024×1024, transparent background |
+
+The release CI auto-generates `{{product_name_lower}}.icns` from the PNG using
+`sips` + `iconutil`. Linux uses no icon by default (PyWebView reads it from the
+executable's metadata on most distros).
+
+If both files are missing, the scaffold will still build and run — PyInstaller
+falls back to its default icon and PyWebView shows the host platform's stock
+window decoration. Replace these placeholders before tagging your first
+release.

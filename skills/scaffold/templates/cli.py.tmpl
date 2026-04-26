@@ -1,0 +1,46 @@
+# Copyright (c) {{year}} {{company_name}}. Licensed under the MIT License.
+
+"""{{product_name}} command-line interface.
+
+Run: `python cli.py --version`
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from {{product_name_lower}}_core.about import APP_NAME, VERSION, about_text
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="{{product_name_lower}}",
+        description=f"{APP_NAME} command-line interface.",
+    )
+    parser.add_argument(
+        "--version", "-V",
+        action="store_true",
+        help="Print version and exit.",
+    )
+    parser.add_argument(
+        "--about",
+        action="store_true",
+        help="Print credits and license info.",
+    )
+    args = parser.parse_args()
+
+    if args.version:
+        print(f"{APP_NAME} {VERSION}")
+        return 0
+
+    if args.about:
+        print(about_text())
+        return 0
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

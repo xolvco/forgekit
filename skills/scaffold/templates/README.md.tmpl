@@ -1,0 +1,43 @@
+# {{product_name}}
+
+{{tagline}}
+
+A small, local desktop app — no account, no cloud, no telemetry. Runs on Windows, macOS, and Linux.
+
+**Download:** [latest release](https://github.com/{{releases_repo_handle}}/releases/latest){{#if discord_invite_url}} · **Community:** [Discord]({{discord_invite_url}}){{/if}}
+
+---
+
+## What it does
+
+<!-- TODO: replace this section with a 3-5 step user-facing summary of the product. -->
+
+1. Step one — what the user does first.
+2. Step two — what happens next.
+3. Step three — what the output looks like.
+
+---
+
+## Building from source
+
+```bash
+git clone https://github.com/{{repo_handle}}
+cd {{product_name_lower}}
+pip install -r requirements.txt
+pip install -r requirements-desktop.txt
+python {{product_name_lower}}.py
+```
+
+`ffmpeg` is included automatically via the `imageio-ffmpeg` pip package — no system install required.
+
+## License
+
+{{product_name}}'s own source code is released under the [MIT License](LICENSE).
+
+Packaged releases bundle third-party software that retains its own license. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+**{{product_name}}™** is a trademark of {{company_name}}.
+
+---
+
+*© {{year}} [{{company_name}}](https://github.com/{{repo_handle}}). Written by human and Claude AI.*

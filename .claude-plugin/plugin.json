@@ -1,0 +1,11 @@
+{
+  "name": "forgekit",
+  "version": "0.0.1",
+  "description": "Scaffold a runnable Streamlit + PyWebView + PyInstaller desktop app — launcher, spec, multi-platform release CI, docs site, and licenses — in under a minute.",
+  "author": {
+    "name": "Bruce Kyle"
+  },
+  "homepage": "https://github.com/xolvco/forgekit",
+  "repository": "https://github.com/xolvco/forgekit",
+  "license": "MIT"
+}

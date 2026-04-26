@@ -1,0 +1,232 @@
+name: Release Builds
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Windows build
+  # ---------------------------------------------------------------------------
+  build-windows:
+    name: Build — Windows
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-desktop.txt
+
+      - name: Build with PyInstaller
+        run: pyinstaller {{product_name}}.spec --noconfirm --clean
+
+      - name: Verify build
+        run: |
+          if (!(Test-Path "dist\{{product_name}}\{{product_name}}.exe")) {
+            Write-Error "Build artifact not found"
+            exit 1
+          }
+
+      - name: Zip artifact
+        run: Compress-Archive -Path dist\{{product_name}} -DestinationPath dist\{{product_name}}-windows.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: {{product_name}}-windows
+          path: dist/{{product_name}}-windows.zip
+
+  # ---------------------------------------------------------------------------
+  # macOS build
+  # ---------------------------------------------------------------------------
+  build-macos:
+    name: Build — macOS
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-desktop.txt
+
+      - name: Generate .icns icon
+        run: |
+          ICO_SRC="media/{{product_name_lower}}_icon.png"
+          ICNS_OUT="media/{{product_name_lower}}.icns"
+          if [ -f "$ICO_SRC" ] && [ ! -f "$ICNS_OUT" ]; then
+            ICONSET_DIR="$(mktemp -d)/{{product_name}}.iconset"
+            mkdir -p "$ICONSET_DIR"
+            for SIZE in 16 32 64 128 256 512; do
+              sips -z "$SIZE" "$SIZE" "$ICO_SRC" --out "$ICONSET_DIR/icon_${SIZE}x${SIZE}.png" 2>/dev/null
+              DOUBLE=$((SIZE * 2))
+              sips -z "$DOUBLE" "$DOUBLE" "$ICO_SRC" --out "$ICONSET_DIR/icon_${SIZE}x${SIZE}@2x.png" 2>/dev/null
+            done
+            iconutil -c icns "$ICONSET_DIR" -o "$ICNS_OUT"
+            rm -rf "$(dirname "$ICONSET_DIR")"
+            echo "Generated $ICNS_OUT"
+          fi
+
+      - name: Build with PyInstaller
+        run: pyinstaller {{product_name}}.spec --noconfirm --clean
+
+      - name: Verify build
+        run: |
+          if [ ! -d "dist/{{product_name}}.app" ] && [ ! -d "dist/{{product_name}}" ]; then
+            echo "Build artifact not found"
+            exit 1
+          fi
+
+      - name: Zip artifact
+        run: |
+          cd dist
+          if [ -d "{{product_name}}.app" ]; then
+            zip -r {{product_name}}-macos.zip {{product_name}}.app
+          else
+            zip -r {{product_name}}-macos.zip {{product_name}}
+          fi
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: {{product_name}}-macos
+          path: dist/{{product_name}}-macos.zip
+
+  # ---------------------------------------------------------------------------
+  # Linux build
+  # ---------------------------------------------------------------------------
+  build-linux:
+    name: Build — Linux
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies (PyWebView GTK backend)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            python3-gi \
+            gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.1 \
+            libgirepository1.0-dev \
+            libcairo2-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-desktop.txt
+
+      - name: Build with PyInstaller
+        run: pyinstaller {{product_name}}.spec --noconfirm --clean
+
+      - name: Verify build
+        run: |
+          if [ ! -f "dist/{{product_name}}/{{product_name}}" ]; then
+            echo "Build artifact not found"
+            exit 1
+          fi
+
+      - name: Create tarball
+        run: tar -czf dist/{{product_name}}-linux.tar.gz -C dist {{product_name}}
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: {{product_name}}-linux
+          path: dist/{{product_name}}-linux.tar.gz
+
+  # ---------------------------------------------------------------------------
+  # Create GitHub Release with all artifacts
+  # ---------------------------------------------------------------------------
+  release:
+    name: Publish Release
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: {{product_name}}-windows
+          path: artifacts/
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: {{product_name}}-macos
+          path: artifacts/
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: {{product_name}}-linux
+          path: artifacts/
+
+      - name: Compute release name
+        id: relname
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          STRIPPED="${TAG#v}"
+          NAME="{{product_name}} ${STRIPPED//-/ }"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: {{releases_repo_handle}}
+          token: ${{ secrets.RELEASES_PAT }}
+          name: ${{ steps.relname.outputs.name }}
+          prerelease: false
+          files: |
+            artifacts/{{product_name}}-windows.zip
+            artifacts/{{product_name}}-macos.zip
+            artifacts/{{product_name}}-linux.tar.gz
+          body: |
+            {{tagline}}
+
+            ## Downloads
+            - **Windows** — `{{product_name}}-windows.zip` — unzip and run `{{product_name}}.exe`
+            - **macOS** — `{{product_name}}-macos.zip` — unzip and open `{{product_name}}.app`
+            - **Linux** — `{{product_name}}-linux.tar.gz` — extract and run `{{product_name}}/{{product_name}}`
+
+            See the [docs]({{docs_url}}) for a first-run walkthrough.
+{{#if discord_invite_url}}
+
+            Questions, bug reports, and feedback welcome in [our Discord]({{discord_invite_url}}).
+{{/if}}
+          append_body: true
+          # Auto-prepend the commit/PR list since the previous tag —
+          # cheap per-version "what's new" without maintaining a
+          # changelog. Major/marketing releases override by pre-writing
+          # a CHANGELOG entry or rich annotated tag message.
+          generate_release_notes: true
